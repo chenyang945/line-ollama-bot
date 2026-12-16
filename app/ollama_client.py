@@ -113,6 +113,28 @@ class OllamaClient:
             "content": content,
         }
 
+    async def analyze_stock(self, metrics_text: str) -> str:
+        """根據客觀技術指標數據，請本地 AI 進行簡潔的多空趨勢與風險判讀。"""
+        prompt = (
+            "你是一位客觀謹慎的股市技術分析助理，請根據以下真實計算出的技術指標數據，用繁體中文給出精簡清楚的分析（約 150～250 字，適合在 LINE 閱讀）：\n"
+            "1. 趨勢位置：股價與 MA5/MA20/MA60 的多空排列關係。\n"
+            "2. 動能與量能：RSI(14) 是否過熱(>70)或超賣(<30)、MACD 狀態、量能變化。\n"
+            "3. 觀察重點與風險：近20日高低點支撐/壓力參考，並提醒僅供數據參考、非投資建議。\n\n"
+            f"【即時數據】\n{metrics_text}"
+        )
+        payload = {
+            "model": self.model,
+            "messages": [{"role": "user", "content": prompt}],
+            "stream": False,
+        }
+        async with httpx.AsyncClient(timeout=self.timeout) as client:
+            response = await client.post(f"{self.base_url}/api/chat", json=payload)
+            response.raise_for_status()
+            data = response.json()
+
+        content = data.get("message", {}).get("content", "").strip()
+        return content or "（模型未產生分析內容）"
+
     async def health_check(self) -> bool:
         try:
             async with httpx.AsyncClient(timeout=5.0) as client:

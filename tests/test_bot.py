@@ -6,9 +6,15 @@ os.environ.setdefault("LINE_CHANNEL_SECRET", "test_secret")
 os.environ.setdefault("LINE_CHANNEL_ACCESS_TOKEN", "test_token")
 
 from fastapi.testclient import TestClient  # noqa: E402
+import pandas as pd  # noqa: E402
 from app.main import app, looks_like_reminder_request, split_text_for_line  # noqa: E402
 from app.memory import ConversationMemory  # noqa: E402
 from app.reminders import ReminderStore  # noqa: E402
+from app.stock_analyzer import (  # noqa: E402
+    compute_indicators_from_df,
+    format_stock_metrics,
+    normalize_symbol_candidates,
+)
 
 
 def test_conversation_memory_sliding_window():
@@ -77,6 +83,35 @@ def test_health_endpoint():
         assert data["status"] == "ok"
         assert "ollama_connected" in data
         assert "model" in data
+
+
+def test_normalize_symbol_candidates():
+    assert normalize_symbol_candidates("2330") == ["2330.TW", "2330.TWO"]
+    assert normalize_symbol_candidates("00679B") == ["00679B.TW", "00679B.TWO"]
+    assert normalize_symbol_candidates("nvda") == ["NVDA"]
+
+
+def test_compute_indicators_from_df():
+    dates = pd.date_range("2026-09-01", periods=65, freq="B")
+    closes = [100.0 + i * 0.5 for i in range(65)]
+    df = pd.DataFrame(
+        {
+            "Open": closes,
+            "High": [c + 2.0 for c in closes],
+            "Low": [c - 2.0 for c in closes],
+            "Close": closes,
+            "Volume": [10000 + i * 100 for i in range(65)],
+        },
+        index=dates,
+    )
+    summary = compute_indicators_from_df(df, symbol="2330.TW", name="TSMC", currency="TWD")
+    assert summary.symbol == "2330.TW"
+    assert summary.close == closes[-1]
+    assert summary.ma5 > summary.ma20 > summary.ma60
+    assert summary.rsi14 > 50
+    formatted = format_stock_metrics(summary)
+    assert "2330.TW" in formatted
+    assert "MA20" in formatted
 
 
 def test_callback_missing_signature():

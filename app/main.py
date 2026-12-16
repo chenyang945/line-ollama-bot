@@ -20,6 +20,7 @@ from app.config import settings
 from app.memory import ConversationMemory
 from app.ollama_client import OllamaClient
 from app.reminders import ReminderStore
+from app.stock_analyzer import fetch_stock_summary, format_stock_metrics
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -145,12 +146,30 @@ async def callback(
             reply_texts = [
                 f"目前使用本地模型：{settings.ollama_model}\n"
                 "指令與功能說明：\n"
+                "• 分析 2330 或 /stock NVDA：抓取即時股價與技術指標並由 AI 判讀\n"
                 "• 直接說「5分鐘後提醒我喝水」或「每天早上8點提醒我吃藥」即可設定提醒\n"
                 "• /reminders 或 提醒列表：查看目前排程中的提醒\n"
                 "• /cancel 編號 或 取消提醒 編號：取消指定提醒\n"
                 "• /clear 或 清除記憶：重置上下文對話\n"
                 "• /help 或 說明：顯示此幫助訊息"
             ]
+        elif user_text.startswith(("/stock ", "分析 ", "股市 ")):
+            raw_symbol = user_text.split(maxsplit=1)[1].strip()
+            try:
+                summary = await asyncio.to_thread(fetch_stock_summary, raw_symbol)
+                metrics_text = format_stock_metrics(summary)
+                try:
+                    ai_analysis = await ollama.analyze_stock(metrics_text)
+                    combined = f"📊 股市即時數據：\n{metrics_text}\n\n🤖 AI 趨勢判讀：\n{ai_analysis}"
+                except Exception as exc:
+                    logger.warning("Ollama stock analysis failed: %s", exc)
+                    combined = f"📊 股市即時數據：\n{metrics_text}\n\n（本地 AI 暫時無法產生文字判讀）"
+                reply_texts = split_text_for_line(combined)
+            except ValueError as exc:
+                reply_texts = [str(exc)]
+            except Exception as exc:
+                logger.exception("Stock fetch failed: %s", exc)
+                reply_texts = ["查詢股市資料時發生錯誤，請稍後再試。"]
         elif user_text in {"/reminders", "提醒列表", "查看提醒"}:
             items = reminders.list_by_user(user_id)
             if not items:
