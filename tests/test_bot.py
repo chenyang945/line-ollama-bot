@@ -122,6 +122,42 @@ def test_compute_indicators_from_df():
     assert "MA20" in formatted
 
 
+def test_build_ai_watchlist_report(monkeypatch):
+    from app.main import DAILY_AI_CMD_PATTERN
+    from app.stock_analyzer import StockSummary, build_ai_watchlist_report
+
+    def fake_fetch(sym: str) -> StockSummary:
+        return StockSummary(
+            symbol=f"{sym}.TW" if sym.isdigit() else sym,
+            name=sym,
+            currency="TWD" if sym.isdigit() else "USD",
+            date="2026-12-16",
+            close=100.0,
+            change_pct=1.5,
+            volume=10000,
+            vol_ratio_5d=1.2,
+            ma5=99.0,
+            ma20=95.0,
+            ma60=90.0,
+            rsi14=60.0,
+            macd_dif=1.2,
+            macd_dea=1.0,
+            macd_hist=0.2,
+            high_20d=105.0,
+            low_20d=92.0,
+        )
+
+    monkeypatch.setattr("app.stock_analyzer.fetch_stock_summary", fake_fetch)
+    report = build_ai_watchlist_report(["2330", "NVDA"])
+    assert "2330.TW" in report
+    assert "NVDA" in report
+    assert "20日波動" in report
+    assert "買入觀察" in report
+    assert "**" not in report
+    assert DAILY_AI_CMD_PATTERN.match("每日AI報告 14:00").group(1) == "14:00"
+    assert DAILY_AI_CMD_PATTERN.match("每日AI報告").group(1) is None
+
+
 def test_callback_missing_signature():
     with TestClient(app) as client:
         resp = client.post("/callback", json={})

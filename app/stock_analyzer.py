@@ -169,3 +169,38 @@ def format_stock_metrics(s: StockSummary) -> str:
         f"成交量：{s.volume:,}（為5日均量的 {s.vol_ratio_5d:.2f} 倍）\n"
         f"近20日區間：高點 {s.high_20d:.2f} / 低點 {s.low_20d:.2f}"
     )
+
+
+def format_watchlist_item(s: StockSummary) -> str:
+    sign = "+" if s.change_pct >= 0 else ""
+    ma60_str = f"{s.ma60:.2f}" if s.ma60 is not None else "N/A"
+    trend = "站上月線" if s.close >= s.ma20 else "月線下方"
+    macd_state = "多頭" if s.macd_hist >= 0 else "空頭"
+    return (
+        f"• {s.name} ({s.symbol})\n"
+        f"  收盤 {s.close:.2f}（{sign}{s.change_pct:.2f}%｜{trend}）\n"
+        f"  20日波動：{s.low_20d:.2f} ～ {s.high_20d:.2f}\n"
+        f"  買入觀察：月線 {s.ma20:.2f} / 季線 {ma60_str} / 低點 {s.low_20d:.2f}\n"
+        f"  動能：RSI {s.rsi14:.1f}｜MACD {macd_state}"
+    )
+
+
+def build_ai_watchlist_report(symbols: List[str]) -> str:
+    """抓取 AI 趨勢股清單並產出純文字波動與買入觀察區間報告。"""
+    lines = ["📊 AI 趨勢股即時波動與買入觀察報告"]
+    success_count = 0
+    for raw in symbols:
+        sym = raw.strip()
+        if not sym:
+            continue
+        try:
+            summary = fetch_stock_summary(sym)
+            lines.append(format_watchlist_item(summary))
+            success_count += 1
+        except Exception:
+            lines.append(f"• {sym}：暫時無法取得行情資料")
+
+    if success_count == 0:
+        lines.append("目前無法取得任何股票報價，請稍後再試。")
+    lines.append("\n※ 觀察區間為技術均線與近20日低點參考，非投資建議。")
+    return "\n".join(lines)

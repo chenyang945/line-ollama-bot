@@ -13,6 +13,7 @@ class Settings(BaseSettings):
         "你是一個親切且專業的繁體中文 AI 助理，請用簡潔清楚的方式回答問題。"
     )
     max_history_turns: int = 10
+    ai_watchlist: str = "2330,2317,2382,NVDA,AVGO"
 
     model_config = SettingsConfigDict(
         env_file=".env",
