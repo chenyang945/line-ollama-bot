@@ -25,8 +25,14 @@ class OllamaClient:
         history: List[dict[str, str]] | None = None,
     ) -> str:
         messages: List[dict[str, str]] = []
-        if self.system_prompt:
-            messages.append({"role": "system", "content": self.system_prompt})
+        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S (%A)")
+        time_context = f"現在的本地時間是：{now_str}。若使用者詢問現在時間、日期或星期，請直接以此為準回答。"
+        sys_prompt = (
+            f"{self.system_prompt}\n{time_context}"
+            if self.system_prompt
+            else time_context
+        )
+        messages.append({"role": "system", "content": sys_prompt})
         if history:
             messages.extend(history)
         messages.append({"role": "user", "content": user_message})
