@@ -169,6 +169,7 @@ async def callback(
                 except Exception as exc:
                     logger.warning("Ollama stock analysis failed: %s", exc)
                     combined = f"📊 股市即時數據：\n{metrics_text}\n\n（本地 AI 暫時無法產生文字判讀）"
+                memory.add_turn(user_id, user_text, combined)
                 reply_texts = split_text_for_line(combined)
             except ValueError as exc:
                 reply_texts = [str(exc)]
