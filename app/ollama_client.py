@@ -113,13 +113,23 @@ class OllamaClient:
             "content": content,
         }
 
-    async def analyze_stock(self, metrics_text: str) -> str:
+    async def analyze_stock(
+        self,
+        metrics_text: str,
+        user_question: str = "",
+    ) -> str:
         """根據客觀技術指標數據，請本地 AI 進行簡潔的多空趨勢與風險判讀。"""
+        question_line = (
+            f"\n使用者特別想問：「{user_question}」，請直接根據下方技術數據的均線（MA5/MA20/MA60）與近20日高低點回答客觀觀察區間，不要拒絕回答。\n"
+            if user_question
+            else ""
+        )
         prompt = (
             "你是一位客觀謹慎的股市技術分析助理，請根據以下真實計算出的技術指標數據，用繁體中文給出精簡清楚的分析（約 150～250 字，適合在 LINE 閱讀）：\n"
             "1. 趨勢位置：股價與 MA5/MA20/MA60 的多空排列關係。\n"
             "2. 動能與量能：RSI(14) 是否過熱(>70)或超賣(<30)、MACD 狀態、量能變化。\n"
-            "3. 觀察重點與風險：近20日高低點支撐/壓力參考，並提醒僅供數據參考、非投資建議。\n\n"
+            "3. 觀察重點與風險：近20日高低點與月線/季線支撐壓力參考，並附上「僅供技術數據參考，非投資建議」提醒。\n"
+            f"{question_line}\n"
             f"【即時數據】\n{metrics_text}"
         )
         payload = {

@@ -30,7 +30,7 @@ MAX_LINE_TEXT_LENGTH = 4900
 REMINDER_KEYWORDS = ("提醒", "鬧鐘", "定時", "通知我", "叫我", "remind")
 REPEAT_LABELS = {"none": "單次", "daily": "每天", "weekly": "每週"}
 STOCK_CMD_PATTERN = re.compile(
-    r"^(?:/stock|分析|股市|查股價|幫我分析)\s*([A-Za-z0-9.\-]+)$",
+    r"^(?:/stock|分析|股市|查股價|幫我分析)\s*([0-9]{4,6}[A-Za-z]?|[A-Za-z]{1,6}(?:\.[A-Za-z]{1,4})?)(?:\s*(.*))?$",
     re.IGNORECASE,
 )
 
@@ -160,11 +160,14 @@ async def callback(
             ]
         elif (stock_match := STOCK_CMD_PATTERN.match(user_text)) is not None:
             raw_symbol = stock_match.group(1).strip()
+            extra_question = (stock_match.group(2) or "").strip()
             try:
                 summary = await asyncio.to_thread(fetch_stock_summary, raw_symbol)
                 metrics_text = format_stock_metrics(summary)
                 try:
-                    ai_analysis = await ollama.analyze_stock(metrics_text)
+                    ai_analysis = await ollama.analyze_stock(
+                        metrics_text, user_question=extra_question
+                    )
                     combined = f"📊 股市即時數據：\n{metrics_text}\n\n🤖 AI 趨勢判讀：\n{ai_analysis}"
                 except Exception as exc:
                     logger.warning("Ollama stock analysis failed: %s", exc)

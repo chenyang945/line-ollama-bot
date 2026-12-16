@@ -93,6 +93,9 @@ def test_normalize_symbol_candidates():
     assert normalize_symbol_candidates("nvda") == ["NVDA"]
     assert STOCK_CMD_PATTERN.match("分析0050").group(1) == "0050"
     assert STOCK_CMD_PATTERN.match("分析 2330").group(1) == "2330"
+    m = STOCK_CMD_PATTERN.match("分析 0050買入點大概在哪")
+    assert m.group(1) == "0050"
+    assert m.group(2) == "買入點大概在哪"
     assert STOCK_CMD_PATTERN.match("分析一下這段話") is None
 
 
