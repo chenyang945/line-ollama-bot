@@ -7,3 +7,4 @@ python-dotenv>=1.0.1
 pytest>=8.3.0
 yfinance>=0.2.50
 pandas>=2.2.0
+zhconv>=1.4.3

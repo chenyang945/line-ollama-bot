@@ -39,6 +39,10 @@ STOCK_CMD_PATTERN = re.compile(
     r"^(?:/stock|分析|股市|查股價|幫我分析)\s*([0-9]{4,6}[A-Za-z]?|[A-Za-z]{1,6}(?:\.[A-Za-z]{1,4})?)(?:\s*(.*))?$",
     re.IGNORECASE,
 )
+STOCK_SUFFIX_PATTERN = re.compile(
+    r"^([0-9]{4,6}[A-Za-z]?|[A-Za-z]{1,6}(?:\.[A-Za-z]{1,4})?)\s*(?:趨勢|走勢|分析|股價|買點|買入點)(.*)$",
+    re.IGNORECASE,
+)
 DAILY_AI_CMD_PATTERN = re.compile(
     r"^(?:每日ai報告|每天ai報告|/daily_ai)(?:\s+(\d{1,2}:\d{2}))?$",
     re.IGNORECASE,
@@ -224,7 +228,10 @@ async def callback(
                 ]
             except ValueError:
                 reply_texts = ["時間格式有誤，請使用 HH:MM，例如「每日AI報告 14:00」。"]
-        elif (stock_match := STOCK_CMD_PATTERN.match(user_text)) is not None:
+        elif (
+            (stock_match := STOCK_CMD_PATTERN.match(user_text)) is not None
+            or (stock_match := STOCK_SUFFIX_PATTERN.match(user_text)) is not None
+        ):
             raw_symbol = stock_match.group(1).strip()
             extra_question = (stock_match.group(2) or "").strip()
             try:

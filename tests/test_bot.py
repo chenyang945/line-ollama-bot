@@ -86,7 +86,8 @@ def test_health_endpoint():
 
 
 def test_normalize_symbol_candidates():
-    from app.main import STOCK_CMD_PATTERN
+    import zhconv
+    from app.main import STOCK_CMD_PATTERN, STOCK_SUFFIX_PATTERN
 
     assert normalize_symbol_candidates("2330") == ["2330.TW", "2330.TWO"]
     assert normalize_symbol_candidates("00679B") == ["00679B.TW", "00679B.TWO"]
@@ -97,6 +98,8 @@ def test_normalize_symbol_candidates():
     assert m.group(1) == "0050"
     assert m.group(2) == "買入點大概在哪"
     assert STOCK_CMD_PATTERN.match("分析一下這段話") is None
+    assert STOCK_SUFFIX_PATTERN.match("7871趨勢").group(1) == "7871"
+    assert zhconv.convert("处于风险之间", "zh-tw") == "處於風險之間"
 
 
 def test_compute_indicators_from_df():

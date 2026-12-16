@@ -2,6 +2,7 @@ from datetime import datetime, timedelta
 import json
 from typing import Any, Dict, List, Optional
 import httpx
+import zhconv
 
 
 class OllamaClient:
@@ -49,7 +50,9 @@ class OllamaClient:
             data = response.json()
 
         content = data.get("message", {}).get("content", "").strip()
-        return content or "（模型沒有產生回覆內容）"
+        if not content:
+            return "（模型沒有產生回覆內容）"
+        return zhconv.convert(content, "zh-tw")
 
     async def parse_reminder(
         self,
@@ -152,7 +155,7 @@ class OllamaClient:
         # 移除模型偶爾輸出的多餘 Markdown 符號，讓 LINE 畫面乾淨
         for token in ("**", "###", "##", "\\"):
             content = content.replace(token, "")
-        return content.strip()
+        return zhconv.convert(content.strip(), "zh-tw")
 
     async def health_check(self) -> bool:
         try:
