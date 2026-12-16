@@ -86,9 +86,14 @@ def test_health_endpoint():
 
 
 def test_normalize_symbol_candidates():
+    from app.main import STOCK_CMD_PATTERN
+
     assert normalize_symbol_candidates("2330") == ["2330.TW", "2330.TWO"]
     assert normalize_symbol_candidates("00679B") == ["00679B.TW", "00679B.TWO"]
     assert normalize_symbol_candidates("nvda") == ["NVDA"]
+    assert STOCK_CMD_PATTERN.match("分析0050").group(1) == "0050"
+    assert STOCK_CMD_PATTERN.match("分析 2330").group(1) == "2330"
+    assert STOCK_CMD_PATTERN.match("分析一下這段話") is None
 
 
 def test_compute_indicators_from_df():

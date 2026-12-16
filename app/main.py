@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import re
 from contextlib import asynccontextmanager
 from typing import List
 
@@ -28,6 +29,10 @@ logger = logging.getLogger(__name__)
 MAX_LINE_TEXT_LENGTH = 4900
 REMINDER_KEYWORDS = ("提醒", "鬧鐘", "定時", "通知我", "叫我", "remind")
 REPEAT_LABELS = {"none": "單次", "daily": "每天", "weekly": "每週"}
+STOCK_CMD_PATTERN = re.compile(
+    r"^(?:/stock|分析|股市|查股價|幫我分析)\s*([A-Za-z0-9.\-]+)$",
+    re.IGNORECASE,
+)
 
 memory = ConversationMemory(max_turns=settings.max_history_turns)
 ollama = OllamaClient(
@@ -153,8 +158,8 @@ async def callback(
                 "• /clear 或 清除記憶：重置上下文對話\n"
                 "• /help 或 說明：顯示此幫助訊息"
             ]
-        elif user_text.startswith(("/stock ", "分析 ", "股市 ")):
-            raw_symbol = user_text.split(maxsplit=1)[1].strip()
+        elif (stock_match := STOCK_CMD_PATTERN.match(user_text)) is not None:
+            raw_symbol = stock_match.group(1).strip()
             try:
                 summary = await asyncio.to_thread(fetch_stock_summary, raw_symbol)
                 metrics_text = format_stock_metrics(summary)
