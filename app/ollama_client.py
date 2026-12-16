@@ -1,4 +1,6 @@
-from typing import List
+from datetime import datetime, timedelta
+import json
+from typing import Any, Dict, List, Optional
 import httpx
 
 
@@ -42,6 +44,68 @@ class OllamaClient:
 
         content = data.get("message", {}).get("content", "").strip()
         return content or "（模型沒有產生回覆內容）"
+
+    async def parse_reminder(
+        self,
+        user_message: str,
+        now: Optional[datetime] = None,
+    ) -> Optional[Dict[str, Any]]:
+        """使用 Ollama JSON 模式解析自然語言定時提醒，若非提醒請求則回傳 None。"""
+        current = now or datetime.now()
+        prompt = (
+            f"現在時間是：{current.strftime('%Y-%m-%d %H:%M:%S')}。\n"
+            "請判斷使用者的訊息是否為「設定定時提醒／鬧鐘」的請求，並只回傳 JSON 格式。\n"
+            "JSON 欄位規定：\n"
+            '- "is_reminder": boolean（是否要設定提醒）\n'
+            '- "delay_seconds": integer 或 null（若是相對時間如「5分鐘後」「1小時後」「30秒後」，請換算成秒數；否則填 null）\n'
+            '- "remind_at": string 或 null（若是指定時間如「明天早上9點」「今天20:30」「每天早上8點」，請填 ISO 格式 "YYYY-MM-DDTHH:MM:SS"；若已用 delay_seconds 則填 null）\n'
+            '- "repeat": "none" | "daily" | "weekly"（沒有重複填 "none"，每天填 "daily"，每週填 "weekly"）\n'
+            '- "content": string（要提醒的事項內容，簡短明確）\n\n'
+            f"使用者訊息：{user_message}"
+        )
+
+        payload = {
+            "model": self.model,
+            "messages": [{"role": "user", "content": prompt}],
+            "format": "json",
+            "stream": False,
+        }
+
+        async with httpx.AsyncClient(timeout=self.timeout) as client:
+            response = await client.post(f"{self.base_url}/api/chat", json=payload)
+            response.raise_for_status()
+            data = response.json()
+
+        raw_content = data.get("message", {}).get("content", "").strip()
+        if not raw_content:
+            return None
+
+        parsed = json.loads(raw_content)
+        if not parsed.get("is_reminder"):
+            return None
+
+        remind_dt: Optional[datetime] = None
+        delay = parsed.get("delay_seconds")
+        if isinstance(delay, (int, float)) and delay > 0:
+            remind_dt = current + timedelta(seconds=int(delay))
+        elif parsed.get("remind_at"):
+            remind_dt = datetime.fromisoformat(str(parsed["remind_at"]))
+            if remind_dt <= current:
+                remind_dt += timedelta(days=1)
+
+        if remind_dt is None:
+            return None
+
+        repeat = parsed.get("repeat", "none")
+        if repeat not in {"none", "daily", "weekly"}:
+            repeat = "none"
+
+        content = str(parsed.get("content") or "時間到了").strip()
+        return {
+            "remind_at": remind_dt,
+            "repeat": repeat,
+            "content": content,
+        }
 
     async def health_check(self) -> bool:
         try:
