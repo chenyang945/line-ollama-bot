@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 from typing import List
@@ -6,9 +7,9 @@ from fastapi import FastAPI, Header, HTTPException, Request
 from linebot.v3 import WebhookParser
 from linebot.v3.exceptions import InvalidSignatureError
 from linebot.v3.messaging import (
-    AsyncApiClient,
-    AsyncMessagingApi,
+    ApiClient,
     Configuration,
+    MessagingApi,
     ReplyMessageRequest,
     TextMessage,
 )
@@ -44,12 +45,9 @@ def split_text_for_line(text: str, limit: int = MAX_LINE_TEXT_LENGTH) -> List[st
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     config = Configuration(access_token=settings.line_channel_access_token)
-    api_client = AsyncApiClient(config)
-    app.state.line_api = AsyncMessagingApi(api_client)
-    try:
+    with ApiClient(config) as api_client:
+        app.state.line_api = MessagingApi(api_client)
         yield
-    finally:
-        await api_client.close()
 
 
 app = FastAPI(title="LINE Ollama Bot", lifespan=lifespan)
@@ -81,7 +79,7 @@ async def callback(
     except InvalidSignatureError:
         raise HTTPException(status_code=400, detail="Invalid signature")
 
-    line_api: AsyncMessagingApi = request.app.state.line_api
+    line_api: MessagingApi = request.app.state.line_api
 
     for event in events:
         if not isinstance(event, MessageEvent):
@@ -115,11 +113,12 @@ async def callback(
                 ]
 
         messages = [TextMessage(text=t) for t in reply_texts]
-        await line_api.reply_message(
+        await asyncio.to_thread(
+            line_api.reply_message,
             ReplyMessageRequest(
                 reply_token=event.reply_token,
                 messages=messages,
-            )
+            ),
         )
 
     return {"status": "ok"}
